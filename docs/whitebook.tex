@@ -1,0 +1,73 @@
+% Hi!ckathon #7, team 65 - White Book (hard limit: 1 page, mandatory section II)
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=1.6cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,graphicx,wrapfig}
+\usepackage[hidelinks]{hyperref}
+\usepackage[font=small,labelfont=bf,skip=2pt]{caption}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{4pt}{2pt}
+\titleformat*{\section}{\normalsize\bfseries}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\pagestyle{empty}
+
+\begin{document}
+\begin{center}
+{\Large\bfseries White Book: how heated are our parliaments?}\\[2pt]
+Team 65, Hi!ckathon \#7 (Hi!~PARIS)
+\end{center}
+
+\section*{II. Societal impact and use case}
+
+\paragraph{Problem and challenge.} In the French Assemblée nationale, the share of speeches in an emotional
+register went from 27\% in 2007 to 40\% in the legislature elected in 2022 (Algan, Renault and Subtil, 2025).
+A more heated chamber can make compromise harder, so the tone of debate is worth measuring. With more than a
+million speeches, this has to be done by a model. Ours gives each speech two scores between 0 and 1:
+\emph{valence} (how negative or positive the words are) and \emph{arousal} (how calm or agitated they are).
+We applied it to 1.24 million speeches from the French Assemblée nationale and Sénat, the UK House of Commons
+and the US Congress, from 1988 to 2026.
+
+\begin{wrapfigure}{r}{0.47\textwidth}
+\vspace{-14pt}
+\centering
+\includegraphics[width=0.46\textwidth]{fig_parliaments.pdf}
+\caption{Average tone per chamber and year (speeches of 20 words or more).}
+\vspace{-10pt}
+\end{wrapfigure}
+
+\paragraph{Key findings.} The French Sénat is the calmest chamber (average arousal 0.456) and the US Congress
+the most agitated (0.473), with the House of Commons (0.470) and the Assemblée (0.467) in between. The
+ranking is the same for valence, and it holds when we account for the year and the length of speeches.
+Arousal has risen slowly in all four chambers (+0.001 to +0.003 per decade), most in the Commons and in
+Congress. In the Assemblée, the two most agitated years in our data are 2022, the year of the June election,
+and 2023. When a speech contains a word signalling an interruption, applause or laughter, it scores higher on
+arousal in every chamber (0.479 against 0.466 in the Assemblée).
+
+\paragraph{Societal value.} Tone is one sign of how a chamber deliberates, and these averages make it
+checkable instead of a matter of impression. A slow rise in arousal year after year, as in the Commons and
+in Congress, is hard to see from single sessions but shows up clearly over decades. The gap between the
+Sénat and the Commons is more than half the usual spread between speeches of one chamber. But the model leans
+on signs of language and formatting, and chambers do not transcribe sessions the same way: cue words for
+interruptions, applause or laughter appear more than ten times as often in Assemblée speeches as elsewhere.
+Part of a gap between countries can therefore come from translation and transcription.
+
+\paragraph{Real-world use case.} We propose a public tone barometer per chamber, updated each sitting week
+with monthly averages. A newsroom could check whether a heated session is unusual for that chamber; a
+parliament's administration, whether a new rule of procedure changed the tone; researchers, how tone moves
+around elections or no-confidence votes. The barometer would only show averages per chamber, party group or
+debate, never a score for a named person, since a model output says nothing reliable about one speaker's
+intentions. The model trains in 76 seconds on a 16-core CPU instance with no GPU, so a small newsroom or a
+citizen group could run it.
+
+\paragraph{Key takeaway.} Trends inside one chamber are more reliable than gaps between chambers. Within each
+chamber our results are consistent (a slow rise everywhere, a peak in the Assemblée in 2022 and 2023), while
+gaps between countries mix tone with language and transcription. A public indicator should give averages per
+chamber and say how each chamber's transcripts are written.
+
+\vfill
+{\footnotesize Source: Y.~Algan, T.~Renault, H.~Subtil, \emph{La fièvre parlementaire : ce monde où l'on
+catche !}, Note de l'Observatoire du bien-être du Cepremap n°2025-01, 2025. Method and code: see our scientific
+paper and code submission.}
+\end{document}

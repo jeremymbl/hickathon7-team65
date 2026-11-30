@@ -1,0 +1,19 @@
+test 
+
+cd ~/hickathon7-team65
+pip install -r requirements.txt
+DATA=~/hfactory_magic_folders/challenge_hi_ckathon
+python pipeline.py fit --train $DATA/x_train_final.csv --model ~/my_work/model.joblib
+
+
+sunday 4pm 
+
+cd ~/hickathon7-team65
+DATA=~/hfactory_magic_folders/challenge_hi_ckathon
+python pipeline.py predict --input $DATA/sample_x_test.csv --model ~/my_work/model.joblib --output ~/my_work/predictions.csv
+
+
+
+true submission 
+
+python pipeline.py predict --input $DATA/x_test_final.csv --model ~/my_work/model.joblib --output ~/my_work/submission.csv --template $DATA/y_test_zero.csv

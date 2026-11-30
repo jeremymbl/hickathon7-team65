@@ -1,0 +1,16 @@
+# contest data must never leave HFactory or be published (rules, art. 7 bis)
+data/
+*.csv
+*.parquet
+__pycache__/
+.ipynb_checkpoints/
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.fls
+docs/*.fdb_latexmk
+model.joblib
+submissions/
+logistic/
+.DS_Store
+!results/*.csv

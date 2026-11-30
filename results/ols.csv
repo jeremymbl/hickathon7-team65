@@ -1,0 +1,13 @@
+axis,term,coef,se
+V,assemblee,-0.01525,0.0001
+V,senat,-0.01657,9e-05
+V,us_congress,0.00586,8e-05
+V,year_minus_2010,0.0002,0.0
+V,log_words,-0.00085,4e-05
+V,const,0.57344,0.00018
+A,assemblee,-0.00551,7e-05
+A,senat,-0.01539,7e-05
+A,us_congress,0.00255,6e-05
+A,year_minus_2010,0.00023,0.0
+A,log_words,0.00495,3e-05
+A,const,0.44929,0.00013

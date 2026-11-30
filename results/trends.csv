@@ -1,0 +1,9 @@
+source,axis,change_per_decade
+assemblee,V,0.0002
+assemblee,A,0.0022
+senat,V,0.0013
+senat,A,0.0009
+uk_commons,V,0.0016
+uk_commons,A,0.0032
+us_congress,V,0.0034
+us_congress,A,0.0027

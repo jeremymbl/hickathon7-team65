@@ -1,0 +1,483 @@
+<!doctype html>
+<!--
+  The present code is developed during a contest called « HI!CKATHON » organized at the request of
+  HEC Paris and Institut Polytechnique de Paris, in the context of the Hi ! PARIS Center.
+  Copyright (C) 2026 Team 65, Hi!ckathon #7. Licensed under the GNU LGPL v3.0.
+  Data: yearly averages from results/emotion_by_parliament_year.csv (speeches of 20 words or more).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parliament tone barometer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f6f8fb;
+    --surface: #ffffff;
+    --ink: #17223b;
+    --ink-2: #4a5568;
+    --rule: #d9dfe8;
+    --grid: #e8ecf2;
+    --focus: #2a78d6;
+    --calm: #1c7c55;
+    --agitated: #b4441b;
+    --s-us: #2a78d6;
+    --s-uk: #eb6834;
+    --s-an: #1baf7a;
+    --s-se: #eda100;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #121722;
+      --surface: #1a2130;
+      --ink: #e8ecf3;
+      --ink-2: #aab4c3;
+      --rule: #2e384a;
+      --grid: #253043;
+      --focus: #7fb2f0;
+      --calm: #4fc28f;
+      --agitated: #f08a5d;
+      --s-us: #3987e5;
+      --s-uk: #d95926;
+      --s-an: #199e70;
+      --s-se: #c98500;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 17px;
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 16px 64px; }
+  h1 { font-size: 2.1rem; line-height: 1.15; margin: 0 0 12px; font-weight: 700; letter-spacing: -0.01em; }
+  h2 { font-size: 1.3rem; margin: 56px 0 12px; font-weight: 700; }
+  p { margin: 0 0 14px; max-width: 68ch; }
+  .lead { color: var(--ink-2); font-size: 1.05rem; }
+  .small { font-size: 0.88rem; color: var(--ink-2); }
+
+  /* barometer: the sentence is the control */
+  .barometer {
+    margin-top: 36px;
+    padding: 28px 24px 24px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+  }
+  .barometer h2 { margin: 0 0 6px; font-size: 1rem; color: var(--ink-2); font-weight: 600; }
+  .sentence { font-size: 1.7rem; line-height: 1.6; font-weight: 600; margin: 0 0 18px; max-width: none; }
+  .sentence select {
+    font: inherit;
+    color: var(--ink);
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid var(--ink-2);
+    padding: 0 2px;
+    cursor: pointer;
+    max-width: 100%;
+  }
+  .sentence select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .verdict { border-radius: 3px; }
+  .verdict.up { color: var(--agitated); }
+  .verdict.down { color: var(--calm); }
+  .strip { margin: 6px 0 10px; }
+  .strip svg { width: 100%; height: 64px; display: block; overflow: visible; }
+
+  /* chart */
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 8px 0 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip, .seg button {
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    padding: 4px 12px 4px 10px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .chip[aria-pressed="false"] { color: var(--ink-2); opacity: 0.55; }
+  .chip .key { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 999px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; padding: 4px 14px; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .chip:focus-visible, .seg button:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .chart { position: relative; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 4px 4px; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .tip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    box-shadow: 0 2px 6px rgba(23, 34, 59, 0.12);
+    display: none;
+    white-space: nowrap;
+  }
+  .tip b { display: block; margin-bottom: 2px; }
+  .tip .row { display: flex; align-items: center; gap: 6px; }
+  .tip .key { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+  svg text { fill: var(--ink-2); font-family: inherit; }
+  svg .label { fill: var(--ink); font-size: 12px; }
+
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--ink-2); font-size: 0.92rem; }
+  .tablewrap { overflow-x: auto; margin-top: 8px; max-height: 320px; overflow-y: auto; border: 1px solid var(--rule); border-radius: 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.86rem; background: var(--surface); }
+  th, td { padding: 4px 10px; text-align: right; border-bottom: 1px solid var(--grid); }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { position: sticky; top: 0; background: var(--surface); }
+  .scores tr.final td { font-weight: 600; }
+  ul { padding-left: 20px; margin: 0 0 14px; max-width: 68ch; }
+  li { margin-bottom: 6px; }
+  footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--rule); }
+
+  @media (max-width: 560px) {
+    body { font-size: 16px; }
+    h1 { font-size: 1.7rem; }
+    .sentence { font-size: 1.3rem; }
+    .barometer { padding: 20px 14px 16px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>How heated are parliamentary debates?</h1>
+  <p class="lead">Average tone of 1.24 million speeches in the French Assemblée nationale and Sénat, the UK House
+    of Commons and the US Congress, from 1988 to 2026. Built by team 65 at the Hi!ckathon #7 (Hi! PARIS).</p>
+
+  <section class="barometer" aria-labelledby="baro-title">
+    <h2 id="baro-title">Tone barometer</h2>
+    <p class="sentence" aria-live="polite">
+      In the <select id="b-chamber" aria-label="Chamber"></select>
+      in <select id="b-year" aria-label="Year"></select>,
+      speeches were <span id="b-verdict" class="verdict"></span>.
+    </p>
+    <div class="strip" id="b-strip" aria-hidden="true"></div>
+    <p id="b-detail"></p>
+    <p class="small">Arousal goes from calm (0) to agitated (1) and valence from negative (0) to positive (1).
+      Each year is compared with the other years of the same chamber, never with another chamber. Speeches of
+      20 words or more.</p>
+  </section>
+
+  <h2>Tone over time</h2>
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Score shown">
+      <button type="button" data-metric="A" aria-pressed="true">Arousal</button>
+      <button type="button" data-metric="V" aria-pressed="false">Valence</button>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Chambers shown"></div>
+  </div>
+  <div class="chart" id="chart">
+    <svg id="chart-svg" viewBox="0 0 720 320" role="img" aria-label="Yearly mean predicted score per chamber"></svg>
+    <div class="tip" id="tip"></div>
+  </div>
+  <details>
+    <summary>Show the numbers as a table</summary>
+    <div class="tablewrap"><table id="table"></table></div>
+  </details>
+  <p class="small" style="margin-top:10px">The Sénat is the calmest chamber and the US Congress the most agitated.
+    Arousal rose slowly in all four chambers, by 0.001 to 0.003 per decade. In the Assemblée, 2022 and 2023 are the
+    two most agitated years.</p>
+
+  <h2>How we measured it</h2>
+  <p>The organisers gave no labels to train on. We used the average score of each speech's words in the NRC VAD
+    lexicon as a noisy label, and trained a gradient-boosting model (scikit-learn, 300 trees) to predict it from 106
+    other features: punctuation, sentence length, pronouns, discourse markers, the chamber and the year. The final
+    score averages the lexicon score and the model. We left out the features built from the lexicon, and the GloVe
+    features because pre-trained models were not allowed. Training takes 76 seconds on a CPU.</p>
+  <table class="scores" aria-label="Leaderboard scores">
+    <thead><tr><th>Submission (interim leaderboard, CCC)</th><th>Valence</th><th>Arousal</th></tr></thead>
+    <tbody>
+      <tr><td>Lexicon score as is</td><td>0.27</td><td>0.13</td></tr>
+      <tr><td>Lexicon score pulled toward the chamber mean</td><td>0.12</td><td>0.06</td></tr>
+      <tr class="final"><td>Gradient boosting + lexicon (final)</td><td>0.24</td><td>0.15</td></tr>
+      <tr><td>Small neural network with a 1 − CCC loss</td><td>0.26</td><td>0.12</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Read with care</h2>
+  <ul>
+    <li>The lexicon is English, so French speeches are scored on translations.</li>
+    <li>Chambers do not write transcripts the same way: words marking an interruption, applause or laughter appear in
+      1.3% of Assemblée speeches against at most 0.11% elsewhere.</li>
+    <li>The model leans on signs of language and formatting, such as accented characters and capitalised words. Part of
+      a gap between countries can come from translation and transcription.</li>
+    <li>The scores measure the tone of the words, not what speakers meant. We only show averages: no speech or member
+      of parliament is scored or named.</li>
+  </ul>
+
+  <footer class="small">
+    <p>Team 65: Jérémy Moebel, Amine Benamar, Romain Ratajczyk, Annis Boumahdi.
+      Method, code, scientific paper and White Book are part of our Hi!ckathon #7 submission.</p>
+    <p>The present code is developed during a contest called « HI!CKATHON » organized at the request of HEC Paris and
+      Institut Polytechnique de Paris, in the context of the Hi ! PARIS Center. Licensed under the GNU LGPL v3.0.</p>
+  </footer>
+</main>
+
+<script>
+// yearly means of predicted arousal (A) and valence (V), and number of speeches (n), from 'start' onward
+const DATA = {"assemblee":{"start":2007,"A":[0.4659,0.4658,0.4657,0.4658,0.4662,0.4671,0.4656,0.4653,0.4642,0.4654,0.4668,0.4661,0.4653,0.4665,0.4667,0.4707,0.4704,0.4687],"V":[0.555,0.5553,0.5546,0.5542,0.5539,0.5551,0.5565,0.557,0.5564,0.5562,0.5573,0.5575,0.5581,0.5557,0.5567,0.554,0.5538,0.5548],"n":[2811,5955,8242,7307,6404,4838,11267,8098,8292,7208,5537,12815,9313,10666,10870,6997,12810,5075]},"senat":{"start":1996,"A":[0.4571,0.4587,0.4571,0.4573,0.4553,0.4552,0.4575,0.455,0.4538,0.4538,0.4556,0.4561,0.4548,0.4564,0.4566,0.4573,0.4588,0.4554,0.4543,0.4556,0.4561,0.4572,0.4565,0.4567,0.4589,0.4561,0.4593,0.4579,0.4591,0.4594,0.458],"V":[0.5443,0.546,0.5499,0.5496,0.5488,0.5511,0.5542,0.5534,0.5552,0.5547,0.5538,0.5547,0.5539,0.5556,0.5535,0.5532,0.5548,0.5543,0.5545,0.554,0.5534,0.5542,0.554,0.5546,0.5535,0.5535,0.5537,0.5531,0.5533,0.5562,0.5529],"n":[1854,2404,2701,3600,3860,3234,2758,4990,5167,5150,5398,3241,4665,6833,6129,4786,2704,5971,4223,6361,5019,2460,5440,5421,4077,5480,3611,5739,3288,5979,2012]},"uk_commons":{"start":1988,"A":[0.4653,0.4649,0.4647,0.4653,0.4651,0.4653,0.466,0.4665,0.4675,0.468,0.4676,0.4684,0.4674,0.4686,0.4698,0.4698,0.4702,0.4701,0.4695,0.4701,0.4707,0.4707,0.4707,0.4724,0.4723,0.4724,0.4727,0.4731,0.4738,0.4734,0.4738,0.4735],"V":[0.5687,0.5673,0.5677,0.5673,0.5689,0.5677,0.5686,0.569,0.5674,0.5688,0.5672,0.5669,0.566,0.566,0.5672,0.5665,0.5667,0.5663,0.5674,0.5683,0.5672,0.5668,0.5691,0.5692,0.5706,0.5695,0.5698,0.5705,0.5723,0.5731,0.5722,0.5719],"n":[1016,8561,8561,8049,6022,7950,6982,6939,7146,5557,7945,7304,8242,6855,7243,8162,8099,7024,7982,7898,8710,7950,9911,11615,10138,11077,9987,9463,11018,10063,12765,11062]},"us_congress":{"start":1994,"A":[0.47,0.4696,0.4706,0.4704,0.4716,0.4719,0.4714,0.4723,0.4725,0.473,0.4735,0.4739,0.4742,0.4735,0.4741,0.4735,0.4737,0.4748,0.474,0.4753,0.475,0.4759,0.4767,0.4775,0.4777,0.476,0.4762,0.4776,0.4767,0.4781,0.4777],"V":[0.5694,0.5671,0.5705,0.5735,0.5727,0.5725,0.575,0.5757,0.5746,0.5732,0.5746,0.5741,0.5748,0.5755,0.5774,0.5755,0.5769,0.5731,0.5744,0.5752,0.5776,0.5784,0.58,0.5805,0.5824,0.5791,0.578,0.5778,0.5775,0.5762,0.5802],"n":[7901,14618,8619,8278,8668,9011,8211,8053,6639,9251,7010,8185,6804,10160,6707,7634,6683,6578,5304,5774,4835,5918,4797,5502,4741,4599,3530,3941,3800,4126,4054]}};
+
+// fixed order and colours (same as the paper figures)
+const CHAMBERS = [
+  {key: "us_congress", name: "US Congress", long: "US Congress", color: "--s-us"},
+  {key: "uk_commons", name: "UK Commons", long: "UK House of Commons", color: "--s-uk"},
+  {key: "assemblee", name: "Assemblée", long: "French Assemblée nationale", color: "--s-an"},
+  {key: "senat", name: "Sénat", long: "French Sénat", color: "--s-se"},
+];
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt = (x) => x.toFixed(3);
+const yearsOf = (key) => DATA[key].A.map((_, i) => DATA[key].start + i);
+const svgEl = (tag, attrs) => {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+};
+const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+const sd = (a) => { const m = mean(a); return Math.sqrt(mean(a.map((x) => (x - m) ** 2))); };
+const ordinal = (n) => {
+  if (n === 1) return "";
+  const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : {1: "st", 2: "nd", 3: "rd"}[n % 10] || "th";
+  return n + s + " ";
+};
+
+/* ---------- barometer ---------- */
+const bChamber = document.getElementById("b-chamber");
+const bYear = document.getElementById("b-year");
+CHAMBERS.forEach((c) => bChamber.add(new Option(c.long, c.key)));
+bChamber.value = "assemblee";
+
+function fillYears() {
+  const ys = yearsOf(bChamber.value);
+  const keep = Number(bYear.value);
+  bYear.innerHTML = "";
+  ys.forEach((y) => bYear.add(new Option(y, y)));
+  bYear.value = ys.includes(keep) ? keep : ys[ys.length - 1];
+}
+
+function compare(values, i, up, down) {
+  // a year is unusual when it is more than one standard deviation away from the chamber's yearly mean
+  const z = (values[i] - mean(values)) / sd(values);
+  if (z > 1) return {word: up, cls: "up"};
+  if (z < -1) return {word: down, cls: "down"};
+  return {word: "", cls: ""};
+}
+
+function rankText(values, i) {
+  // "the 2nd most agitated" for the top half, "the 3rd calmest" for the bottom half
+  const n = values.length;
+  const fromTop = [...values].sort((a, b) => b - a).indexOf(values[i]) + 1;
+  if (fromTop <= n / 2) return `the ${ordinal(fromTop)}most agitated`;
+  const fromBottom = [...values].sort((a, b) => a - b).indexOf(values[i]) + 1;
+  return `the ${ordinal(fromBottom)}calmest`;
+}
+
+function updateBarometer() {
+  const key = bChamber.value;
+  const d = DATA[key];
+  const i = Number(bYear.value) - d.start;
+  const a = compare(d.A, i, "more agitated than usual", "calmer than usual");
+  const v = compare(d.V, i, "more positive", "more negative");
+  const verdict = document.getElementById("b-verdict");
+  verdict.textContent = a.word || "about as agitated as usual";
+  verdict.className = "verdict " + a.cls;
+  const n = d.A.length;
+  const vText = v.word ? v.word + " than usual" : "about as usual";
+  document.getElementById("b-detail").textContent =
+    `Mean predicted arousal ${fmt(d.A[i])} (chamber average ${fmt(mean(d.A))}): ${rankText(d.A, i)} of the ` +
+    `${n} years we have for this chamber. Valence ${fmt(d.V[i])} (average ${fmt(mean(d.V))}): ${vText}. ` +
+    `Based on ${d.n[i].toLocaleString("en")} speeches.`;
+  drawStrip(key, i);
+}
+
+function drawStrip(key, i) {
+  // every year of the chamber on one line, calm on the left, agitated on the right
+  const d = DATA[key];
+  const color = css(CHAMBERS.find((c) => c.key === key).color);
+  const box = document.getElementById("b-strip");
+  const W = Math.max(280, box.clientWidth), pad = 12; // real pixel width, so text keeps its size
+  const lo = Math.min(...d.A), hi = Math.max(...d.A);
+  const x = (a) => pad + (W - 2 * pad) * (a - lo) / (hi - lo || 1);
+  const svg = svgEl("svg", {viewBox: `0 0 ${W} 64`});
+  svg.append(svgEl("line", {x1: pad, x2: W - pad, y1: 30, y2: 30, stroke: css("--rule"), "stroke-width": 2}));
+  svg.append(svgEl("line", {x1: x(mean(d.A)), x2: x(mean(d.A)), y1: 16, y2: 42, stroke: css("--ink-2"), "stroke-dasharray": "3 3"}));
+  d.A.forEach((a, j) => {
+    if (j !== i) svg.append(svgEl("circle", {cx: x(a), cy: 30, r: 5, fill: color, opacity: 0.35}));
+  });
+  svg.append(svgEl("circle", {cx: x(d.A[i]), cy: 30, r: 8, fill: color, stroke: css("--surface"), "stroke-width": 2}));
+  const label = (txt, xx, y, anchor) => {
+    const e = svgEl("text", {x: xx, y, "font-size": 12, "text-anchor": anchor});
+    e.textContent = txt;
+    return e;
+  };
+  const mx = Math.min(Math.max(x(mean(d.A)), pad + 50), W - pad - 50); // keep the label inside the box
+  svg.append(label("chamber average", mx, 10, "middle"), label("calmer years", pad, 60, "start"),
+    label("more agitated years", W - pad, 60, "end"));
+  box.innerHTML = "";
+  box.append(svg);
+}
+
+bChamber.addEventListener("change", () => { fillYears(); updateBarometer(); });
+bYear.addEventListener("change", updateBarometer);
+fillYears();
+bYear.value = 2023;
+updateBarometer();
+
+/* ---------- time series chart ---------- */
+const state = {metric: "A", shown: new Set(CHAMBERS.map((c) => c.key))};
+const chips = document.getElementById("chips");
+CHAMBERS.forEach((c) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "chip";
+  b.setAttribute("aria-pressed", "true");
+  b.innerHTML = `<span class="key" style="background:var(${c.color})"></span>${c.name}`;
+  b.addEventListener("click", () => {
+    if (state.shown.has(c.key) && state.shown.size === 1) return; // keep at least one line
+    if (state.shown.has(c.key)) state.shown.delete(c.key); else state.shown.add(c.key);
+    b.setAttribute("aria-pressed", state.shown.has(c.key));
+    drawChart();
+  });
+  chips.append(b);
+});
+document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
+  state.metric = b.dataset.metric;
+  document.querySelectorAll(".seg button").forEach((o) => o.setAttribute("aria-pressed", o === b));
+  drawChart();
+  drawTable();
+}));
+
+const X0 = 1988, X1 = 2026;
+
+function drawChart() {
+  const svg = document.getElementById("chart-svg");
+  svg.innerHTML = "";
+  document.getElementById("tip").style.display = "none"; // an old tooltip would show stale values
+  // draw at the real pixel width so that text keeps its size on small screens
+  const W = Math.max(300, document.getElementById("chart").clientWidth - 8);
+  const H = W < 520 ? 260 : 320;
+  const M = {l: 48, r: W < 520 ? 92 : 112, t: 14, b: 32};
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const sx = (y) => M.l + (W - M.l - M.r) * (y - X0) / (X1 - X0);
+  const shown = CHAMBERS.filter((c) => state.shown.has(c.key));
+  const vals = shown.flatMap((c) => DATA[c.key][state.metric]);
+  const pad = (Math.max(...vals) - Math.min(...vals)) * 0.08;
+  const lo = Math.min(...vals) - pad, hi = Math.max(...vals) + pad;
+  const sy = (v) => M.t + (H - M.t - M.b) * (hi - v) / (hi - lo);
+
+  // grid and axes
+  const step = (hi - lo) > 0.02 ? 0.005 : 0.002;
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+    svg.append(svgEl("line", {x1: M.l, x2: W - M.r, y1: sy(v), y2: sy(v), stroke: css("--grid")}));
+    const t = svgEl("text", {x: M.l - 8, y: sy(v) + 4, "text-anchor": "end", "font-size": 11});
+    t.textContent = v.toFixed(3);
+    svg.append(t);
+  }
+  [1990, 2000, 2010, 2020].forEach((y) => {
+    const t = svgEl("text", {x: sx(y), y: H - 10, "text-anchor": "middle", "font-size": 11});
+    t.textContent = y;
+    svg.append(t);
+  });
+
+  // lines and end labels (labels pushed apart so they never overlap)
+  const ends = [];
+  shown.forEach((c) => {
+    const d = DATA[c.key];
+    const pts = d[state.metric].map((v, i) => `${sx(d.start + i).toFixed(1)},${sy(v).toFixed(1)}`).join(" ");
+    svg.append(svgEl("polyline", {points: pts, fill: "none", stroke: css(c.color), "stroke-width": 2, "stroke-linejoin": "round"}));
+    const last = d[state.metric].length - 1;
+    ends.push({c, x: sx(d.start + last), y: sy(d[state.metric][last])});
+  });
+  ends.sort((a, b) => a.y - b.y);
+  for (let k = 1; k < ends.length; k++) ends[k].y = Math.max(ends[k].y, ends[k - 1].y + 15);
+  ends.forEach((e) => {
+    const t = svgEl("text", {x: e.x + 8, y: e.y + 4, class: "label"});
+    t.textContent = e.c.name;
+    svg.append(t);
+  });
+
+  // hover layer: crosshair, dots and tooltip for the nearest year
+  const cross = svgEl("line", {y1: M.t, y2: H - M.b, stroke: css("--ink-2"), "stroke-dasharray": "3 3", visibility: "hidden"});
+  svg.append(cross);
+  const dots = shown.map((c) => {
+    const dot = svgEl("circle", {r: 4.5, fill: css(c.color), stroke: css("--surface"), "stroke-width": 2, visibility: "hidden"});
+    svg.append(dot);
+    return {c, dot};
+  });
+  const hit = svgEl("rect", {x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b, fill: "transparent"});
+  svg.append(hit);
+  const tip = document.getElementById("tip");
+  const chart = document.getElementById("chart");
+  const hide = () => {
+    cross.setAttribute("visibility", "hidden");
+    dots.forEach((o) => o.dot.setAttribute("visibility", "hidden"));
+    tip.style.display = "none";
+  };
+  hit.addEventListener("pointerleave", hide);
+  hit.addEventListener("pointermove", (ev) => {
+    const r = svg.getBoundingClientRect();
+    const vx = (ev.clientX - r.left) * W / r.width;
+    const year = Math.round(X0 + (vx - M.l) * (X1 - X0) / (W - M.l - M.r));
+    const rows = [];
+    dots.forEach(({c, dot}) => {
+      const d = DATA[c.key], i = year - d.start;
+      if (i < 0 || i >= d.A.length) { dot.setAttribute("visibility", "hidden"); return; }
+      const v = d[state.metric][i];
+      dot.setAttribute("cx", sx(year));
+      dot.setAttribute("cy", sy(v));
+      dot.setAttribute("visibility", "visible");
+      rows.push({c, v});
+    });
+    if (!rows.length) { hide(); return; }
+    cross.setAttribute("x1", sx(year));
+    cross.setAttribute("x2", sx(year));
+    cross.setAttribute("visibility", "visible");
+    rows.sort((a, b) => b.v - a.v);
+    tip.innerHTML = `<b>${year}</b>` + rows.map(({c, v}) =>
+      `<div class="row"><span class="key" style="background:var(${c.color})"></span>${c.name}: ${fmt(v)}</div>`).join("");
+    tip.style.display = "block";
+    const cr = chart.getBoundingClientRect();
+    const px = ev.clientX - cr.left, py = ev.clientY - cr.top;
+    const left = px + 14 + tip.offsetWidth > cr.width ? px - tip.offsetWidth - 14 : px + 14;
+    tip.style.left = left + "px";
+    tip.style.top = Math.max(4, py - tip.offsetHeight / 2) + "px";
+  });
+}
+
+function drawTable() {
+  const table = document.getElementById("table");
+  const label = state.metric === "A" ? "arousal" : "valence";
+  let html = `<thead><tr><th>Year (mean ${label})</th>` + CHAMBERS.map((c) => `<th>${c.name}</th>`).join("") + "</tr></thead><tbody>";
+  for (let y = X0; y <= X1; y++) {
+    html += `<tr><td>${y}</td>` + CHAMBERS.map((c) => {
+      const d = DATA[c.key], i = y - d.start;
+      return `<td>${i >= 0 && i < d.A.length ? fmt(d[state.metric][i]) : ""}</td>`;
+    }).join("") + "</tr>";
+  }
+  table.innerHTML = html + "</tbody>";
+}
+
+drawChart();
+drawTable();
+// colours come from CSS variables and sizes from the window, so redraw on theme or size changes
+const redraw = () => { drawChart(); updateBarometer(); };
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
+let frame = 0;
+window.addEventListener("resize", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(redraw); });
+</script>
+</body>
+</html>

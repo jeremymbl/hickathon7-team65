@@ -1,0 +1,151 @@
+% Hi!ckathon #7, team 65 - scientific paper (hard limit: 2 pages, mandatory sections I, III, IV)
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[margin=1.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,graphicx,booktabs,amsmath,xcolor,flushend}
+\usepackage[hidelinks]{hyperref}
+\usepackage[font=small,labelfont=bf,skip=3pt]{caption}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{6pt}{3pt}
+\titleformat*{\section}{\normalsize\bfseries}
+\setlength{\columnsep}{0.6cm}
+\setlength{\parskip}{2pt}
+\pagestyle{empty}
+
+\title{\vspace{-1.3cm}\Large Valence and arousal in four parliamentary chambers:\\ a weakly supervised baseline}
+\author{Team 65, Hi!ckathon \#7 (Hi!~PARIS)\\
+\small Jérémy Moebel, Amine Benamar, Romain Ratajczyk, Annis Boumahdi}
+\date{\vspace{-1cm}}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\section*{I. Overview}
+\textbf{Problem.} In the French Assemblée nationale, the share of speeches in an emotional register went from
+27\% in 2007 to 40\% in the legislature elected in 2022~\cite{algan2025}. A more heated chamber can make
+compromise harder, and tracking such changes across countries and decades needs a model that scores the
+emotional tone of each speech. The challenge asks for two scores between 0 and 1 per speech: valence
+(negative to positive) and arousal (calm to agitated). Predictions on 372,812 test speeches are ranked with
+Lin's concordance correlation coefficient (CCC)~\cite{lin1989}. No training labels are given, so the task is
+unsupervised.
+
+\textbf{Our project.} We built a simple, cheap model that learns the lexicon score of each speech from its other
+features, and used it to answer one question: \emph{how do the four chambers differ in emotional tone, and
+did this change over time?}
+
+\textbf{Team.} Jérémy Moebel built the gradient-boosting model and ran the analysis. Amine Benamar wrote
+the paper. Annis Boumahdi made the White Book and the web page. Romain Ratajczyk built the MLP comparison.
+
+\section*{III. Scientific approach}
+\textbf{Data.} The training file has 869,896 speeches and the test file 372,812, split equally between the
+Assemblée nationale (2007 to 2024), the Sénat (1996 to 2026), the UK House of Commons (1988 to 2019) and the
+US Congress (1994 to 2024). Each speech comes with its text, its date and 214 numeric features computed by the
+organisers. Two families (word and character TF-IDF projections) are missing from the files.
+
+\textbf{Label.} Without targets, we use the mean NRC VAD lexicon score of the speech~\cite{mohammad2018}
+(\texttt{nrc\_V\_mean}, \texttt{nrc\_A\_mean}) as a noisy label. This score is unreliable for short speeches:
+for valence, its standard deviation is 0.17 among speeches with a single lexicon word, against 0.03 for
+speeches with 50 or more. One speech in five has fewer than five lexicon words.
+
+\textbf{Model.} For each axis we train the histogram gradient-boosting regressor of scikit-learn~\cite{sklearn}
+(300 trees) to predict the label from 106 inputs: text statistics and punctuation, discourse markers counted
+in the original language and in English, transcription cues (applause, laughter, interruptions), the chamber
+and the year. We left out the lexicon families (\texttt{nrc\_*}, \texttt{ctx\_*}), which contain the label or
+are computed from the same lexicon, and the GloVe averages, since pre-trained models are not allowed. The
+final prediction is the mean of the lexicon score and the model output, rescaled with the mean and standard
+deviation of the lexicon score on the training set. We added this rescaling after a failed attempt (v2 in
+Table~\ref{tab:scores}): pulling short speeches toward their chamber's mean made the predictions too flat,
+and CCC fell by more than half. We also trained a small neural network (two hidden layers) on the same label
+and inputs, with $1-\mathrm{CCC}$ as the loss. We kept v3 as our final model: it has the best arousal score,
+and its valence score is within 0.03 of the best one.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Version (interim leaderboard, CCC) & Valence & Arousal \\
+\midrule
+v1: lexicon score as is & 0.27 & 0.13 \\
+v2: v1 shrunk toward chamber mean & 0.12 & 0.06 \\
+v3: gradient boosting + lexicon (final) & 0.24 & 0.15 \\
+MLP with a $1-\mathrm{CCC}$ loss & 0.26 & 0.12 \\
+\bottomrule
+\end{tabular}
+\caption{Scores of our four submissions.}
+\label{tab:scores}
+\end{table}
+
+\textbf{Frugality and robustness.} Training takes 76 seconds on the Base CPU instance of HFactory (16 virtual
+cores, no GPU credits needed), and predicting 10,000 speeches takes under two seconds. No GPU and no
+pre-trained network are used by our code. On 10\% of the training speeches held out from fitting, the model
+explains 55\% of the variance of the lexicon score for valence and 64\% for arousal. For the 0.8\% of
+speeches with no lexicon word, the lexicon part is the neutral value 0.5 set by the organisers and the model
+output carries the rest.
+
+\textbf{Fairness and bias.} The lexicon is English, so French speeches are scored on the organisers'
+translations. Chambers also transcribe sessions differently: a word signalling an interruption, applause or
+laughter appears in 1.3\% of Assemblée speeches against at most 0.11\% elsewhere, and speeches of fewer than
+20 words (often procedural, such as ``La parole est à...'') make up 53\% of Assemblée and 57\% of Sénat
+speeches against 14\% in the Commons. For this reason the comparison below only uses speeches of 20 words or
+more (756,287 speeches); every plotted year has more than 1,000 of them. The analysis is done per chamber and
+per year: we never score or name individual speakers.
+
+\section*{IV. Results and future potential}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_parliaments.pdf}
+\caption{Yearly mean predicted arousal (top) and valence (bottom) per chamber, speeches of 20 words or more.}
+\label{fig:parl}
+\end{figure}
+
+\textbf{Differences between chambers.} The Sénat is the calmest chamber (mean predicted arousal 0.456) and
+the US Congress the most agitated (0.473), with the Commons (0.470) and the Assemblée (0.467) in between
+(Figure~\ref{fig:parl}). Valence gives the same ranking: 0.575 in the US, 0.569 in the UK, 0.556 in the
+Assemblée and 0.553 in the Sénat. In a linear regression with the year and the log length of the speech as
+controls, the Sénat stays 0.015 below the Commons in arousal and the Assemblée 0.006 below, while the US
+Congress is 0.003 above (all standard errors below 0.0001). These gaps look small on a 0 to 1 scale, but the
+Sénat gap is 60 to 90\% of the standard deviation of arousal between speeches of a single chamber (0.017 to
+0.025).
+
+\textbf{Change over time.} Predicted arousal rose in all four chambers, by 0.003 per decade in the Commons and
+in Congress, 0.002 in the Assemblée and 0.001 in the Sénat. In the Assemblée, the two highest yearly values are
+2022 (0.471), the year of the June election, and 2023 (0.470), which fits the rise reported in~\cite{algan2025}.
+Speeches that contain an interruption, applause or laughter cue word score higher on arousal in every chamber,
+for example 0.479 against 0.466 in the Assemblée and 0.484 against 0.473 in Congress.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_importance.pdf}
+\caption{Permutation importance of the six most useful inputs, on 20,000 held-out training speeches.}
+\label{fig:imp}
+\end{figure}
+
+\textbf{What drives the model.} The most useful inputs for arousal are the share of non-ASCII characters, the
+share of capitalised words and the rate of the pronoun ``I'' (Figure~\ref{fig:imp}). For valence they are the
+chamber, the longest word, the density of full stops and the density of thanks. The first two inputs for
+arousal probably reflect language and formatting (French accents, names and titles) more than emotion. Part
+of the gap between French and English-speaking chambers may therefore come from translation and
+transcription.
+
+\textbf{Limits.} Our model learns the lexicon, not the official targets, whose construction (a ``chunks weighted
+mean'') is not given to participants. Its low CCC shows that the lexicon is a weak stand-in for them, so the
+levels above should be read as lexical tone. We do not separate parties, speakers or topics, and all results
+are correlations.
+
+\textbf{Next steps.} Score French speeches with a French valence lexicon, control for topic with the ten themes
+given by the organisers, and add the Italian Chamber of Deputies, which we did not use.
+
+\vspace{-4pt}
+\begin{thebibliography}{9}\setlength{\itemsep}{0pt}\small
+\bibitem{algan2025} Y.~Algan, T.~Renault, H.~Subtil. \emph{La fièvre parlementaire : ce monde où l'on
+catche !} Note de l'Observatoire du bien-être du Cepremap n°2025-01, 2025.
+\bibitem{lin1989} L.~I.-K. Lin. A concordance correlation coefficient to evaluate reproducibility.
+\emph{Biometrics}, 45(1):255--268, 1989.
+\bibitem{mohammad2018} S.~M. Mohammad. Obtaining reliable human ratings of valence, arousal, and dominance for
+20,000 English words. In \emph{Proc. ACL}, pages 174--184, 2018.
+\bibitem{sklearn} F.~Pedregosa et al. Scikit-learn: machine learning in Python. \emph{JMLR}, 12:2825--2830, 2011.
+\end{thebibliography}
+
+\end{document}
